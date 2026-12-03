@@ -25,7 +25,6 @@
 - **Keychain tokens are bound to their site.** `JIRA_API_TOKEN_KEYCHAIN` must equal `jira-mcp:<host of JIRA_BASE_URL>`
   (what the wizard writes); a service name set by hand for another site is refused at startup. Re-run
   `jira-mcp-add --keychain` or rename the item.
-- Generated configs run `npx -y jira-readonly-mcp@<version>` of the release that wrote them instead of the newest one.
 - `AtlassianHttp.get` accepts JSON only: a successful answer that is not JSON (an SSO or login page, a wrong base
   URL) is an error instead of being passed on as data.
 - Under `JIRA_ALLOWED_PROJECTS`, an attachment is only downloaded when it was listed through an allowed issue.
