@@ -234,7 +234,7 @@ export class AtlassianHttp {
    *
    * @param path API path starting with /.
    * @param query Query parameters.
-   * @returns Parsed JSON; a 2xx response that is not JSON (an HTML login page, say) throws.
+   * @returns Parsed JSON, or undefined for an empty body; a 2xx response that is not JSON (an HTML login page, say) throws.
    */
   async get<T = JsonValue>(path: string, query?: Record<string, string>): Promise<T> {
     const url = new URL(`${this.baseUrl}${path}`);
@@ -253,7 +253,7 @@ export class AtlassianHttp {
    *
    * @param path API path; must be in the read-only POST allowlist.
    * @param body JSON-serializable request body.
-   * @returns Parsed JSON; a 2xx response that is not JSON throws.
+   * @returns Parsed JSON, or undefined for an empty body; a 2xx response that is not JSON throws.
    */
   async postRead<T = JsonValue>(path: string, body: unknown): Promise<T> {
     if (!READ_ONLY_POST_PATHS.has(path)) {
@@ -265,12 +265,12 @@ export class AtlassianHttp {
   }
 
   /**
-   * Turns a response into parsed JSON, throwing on non-2xx statuses and on bodies that are not JSON.
+   * Turns a response into parsed JSON, throwing on non-2xx statuses and on non-empty bodies that are not JSON.
    * A 200 with an HTML sign-in or SSO page must never be handed to callers as if it were data.
    *
    * @param response Response to read.
    * @param path API path, used in the error message.
-   * @returns The parsed JSON body.
+   * @returns The parsed JSON body, or undefined when the body is empty.
    */
   private async parse<T>(response: Response, path: string): Promise<T> {
     const text = await response.text();
@@ -279,6 +279,11 @@ export class AtlassianHttp {
       throw new Error(
         `${path.startsWith("/wiki/") ? "Confluence" : "Jira"} request failed (${response.status} ${response.statusText}) for ${path}: ${trimBody(text)}`
       );
+    }
+
+    // A 2xx with no body (a 204, say) carries no data; it is not a sign-in page either.
+    if (!text.trim()) {
+      return undefined as T;
     }
 
     try {

@@ -77,6 +77,19 @@ test("AtlassianHttp rejects a 2xx response that is not JSON, such as an HTML sig
   }
 });
 
+test("AtlassianHttp returns undefined for a 2xx response without a body instead of failing", async () => {
+  for (const [status, body] of [
+    [204, null],
+    [200, ""],
+    [200, "  \n"]
+  ] as const) {
+    const fetchImpl = (() => Promise.resolve(new Response(body, { status }))) as unknown as typeof fetch;
+    const http = new AtlassianHttp({ baseUrl: "https://x.atlassian.net", email: "a@b.c", apiToken: "t" }, fetchImpl);
+
+    assert.equal(await http.get("/rest/api/3/thing"), undefined, `status ${status}, body ${JSON.stringify(body)}`);
+  }
+});
+
 test("AtlassianHttp only ever issues GET requests", async () => {
   const methods: (string | undefined)[] = [];
   const fetchImpl = ((_input: URL, init?: RequestInit) => {
