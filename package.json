@@ -32,21 +32,21 @@
     ".env.example"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "watch": "tsc -w -p tsconfig.build.json",
+    "build": "node node_modules/@typescript/native/bin/tsc -p tsconfig.build.json",
+    "watch": "node node_modules/@typescript/native/bin/tsc -w -p tsconfig.build.json",
     "clean": "rm -rf dist dist-test",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
     "setup": "tsx src/cli/add.ts",
-    "test": "tsc -p tsconfig.json && node --test dist-test/*.test.js",
-    "test:coverage": "tsc -p tsconfig.json && node --test --experimental-test-coverage --test-coverage-exclude='dist-test/**/*.test.js' --test-coverage-exclude='dist-test/test-support.js' --test-coverage-include='dist-test/**/*.js' --test-coverage-lines=90 --test-coverage-branches=70 --test-coverage-functions=90 dist-test/*.test.js",
+    "test": "node node_modules/@typescript/native/bin/tsc -p tsconfig.json && node --test dist-test/*.test.js",
+    "test:coverage": "node node_modules/@typescript/native/bin/tsc -p tsconfig.json && node --test --experimental-test-coverage --test-coverage-exclude='dist-test/**/*.test.js' --test-coverage-exclude='dist-test/test-support.js' --test-coverage-include='dist-test/**/*.js' --test-coverage-lines=90 --test-coverage-branches=70 --test-coverage-functions=90 dist-test/*.test.js",
     "prepublishOnly": "npm run clean && npm run build",
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit -p tsconfig.json",
     "check": "npm run typecheck && npm run lint && npm run format:check"
   },
   "engines": {
@@ -60,12 +60,13 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.11",
+    "@typescript/native": "npm:typescript@^7.0.2",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
-    "globals": "^17.14.0",
-    "prettier": "^3.10.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
     "tsx": "^4.23.15",
-    "typescript": "~6.0.3",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.74.0"
   },
   "volta": {
