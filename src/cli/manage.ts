@@ -175,6 +175,49 @@ export async function runList(cwd: string): Promise<number> {
 }
 
 /**
+ * Decides whether removing an entry may offer to delete its Keychain item. The service name and
+ * email come from a config file that may have been cloned with a repository, so only the item the
+ * wizard derives from the entry's own site (`jira-mcp:<host>`) is offered; any other name could
+ * point at an unrelated secret of the user.
+ *
+ * @param chosen Entry being removed.
+ * @param entries All entries found, to keep an item that another entry still uses.
+ * @returns Whether to offer the deletion, and a warning when the item is deliberately left alone.
+ */
+export function keychainDeletionCheck(chosen: FoundEntry, entries: FoundEntry[]): { offer: boolean; warning?: string } {
+  const service = chosen.keychainService;
+
+  if (!service) {
+    return { offer: false };
+  }
+
+  // Other entries for the same site may still use the Keychain item, so only the last one offers to delete it.
+  const shared = entries.some(
+    (entry) => entry !== chosen && entry.keychainService === service && entry.email === chosen.email
+  );
+
+  if (shared) {
+    return { offer: false };
+  }
+
+  if (!chosen.email.trim()) {
+    return {
+      offer: false,
+      warning: `The Keychain item "${service}" was left alone: the entry has no JIRA_EMAIL to identify its account.`
+    };
+  }
+
+  if (keychainServiceProblem(service, chosen.baseUrl)) {
+    return {
+      offer: false,
+      warning: `The Keychain item "${service}" was left alone: it is not the item jira-mcp-add stores for ${chosen.baseUrl}.`
+    };
+  }
+
+  return { offer: true };
+}
+
+/**
  * `--remove [name]`: removes one entry after confirmation; without a name the user picks one.
  *
  * @param cwd Project directory.
@@ -209,12 +252,13 @@ export async function runRemove(cwd: string, name?: string): Promise<boolean> {
   const removed = await removeEntry(chosen);
   log.success(removed ? `Removed ${chosen.name} from ${chosen.target.file}` : "The entry was already gone.");
 
-  // Other entries for the same site may still use the Keychain item, so only the last one offers to delete it.
-  const shared = entries.some(
-    (entry) => entry !== chosen && entry.keychainService === chosen.keychainService && entry.email === chosen.email
-  );
+  const keychain = keychainDeletionCheck(chosen, entries);
 
-  if (removed && chosen.keychainService && !shared) {
+  if (removed && keychain.warning) {
+    log.warn(keychain.warning);
+  }
+
+  if (removed && keychain.offer && chosen.keychainService) {
     if (await confirm(`Also delete the token from the macOS Keychain (${chosen.keychainService})?`, true)) {
       const deleted = await deleteKeychainToken(chosen.keychainService, chosen.email).catch((error: Error) => {
         log.warn(`Could not delete the Keychain item: ${error.message}`);

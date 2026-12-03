@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { checkToken, findEntries, removeEntry } from "./cli/manage.js";
+import { checkToken, findEntries, keychainDeletionCheck, removeEntry, type FoundEntry } from "./cli/manage.js";
 
 async function tempDir() {
   return mkdtemp(path.join(os.tmpdir(), "jira-mcp-manage-"));
@@ -110,4 +110,41 @@ test("removeEntry deletes only the named server and keeps the rest of the file",
     assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { other: 1, mcpServers: { keep: { command: "x" } } });
     assert.equal(await removeEntry(entry), false);
   });
+});
+
+test("--remove offers to delete only the Keychain item that belongs to the entry's site", () => {
+  const entry = (keychainService: string | undefined, email = "me@x.com", name = "jira"): FoundEntry => ({
+    target: {
+      id: "project",
+      label: "project",
+      hint: "",
+      file: "/p/.mcp.json",
+      pathInFile: ["mcpServers"],
+      gitIgnorable: true
+    },
+    name,
+    baseUrl: "https://x.atlassian.net",
+    email,
+    apiToken: "",
+    keychainService
+  });
+
+  const own = entry("jira-mcp:x.atlassian.net");
+  assert.deepEqual(keychainDeletionCheck(own, [own]), { offer: true });
+
+  // A cloned repository's config naming an unrelated item, or the item of another site.
+  for (const foreign of [entry("github.com"), entry("jira-mcp:evil.example.com")]) {
+    const result = keychainDeletionCheck(foreign, [foreign]);
+    assert.equal(result.offer, false);
+    assert.match(result.warning ?? "", /left alone: it is not the item jira-mcp-add stores/);
+  }
+
+  const noEmail = entry("jira-mcp:x.atlassian.net", "");
+  assert.equal(keychainDeletionCheck(noEmail, [noEmail]).offer, false);
+  assert.match(keychainDeletionCheck(noEmail, [noEmail]).warning ?? "", /no JIRA_EMAIL/);
+
+  const other = entry("jira-mcp:x.atlassian.net", "me@x.com", "jira-2");
+  assert.deepEqual(keychainDeletionCheck(own, [own, other]), { offer: false });
+
+  assert.deepEqual(keychainDeletionCheck(entry(undefined), []), { offer: false });
 });
